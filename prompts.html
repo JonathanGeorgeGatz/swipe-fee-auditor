@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Swipe Fee Auditor — the exact prompts</title>
+<style>
+body{background:#F4F3EE;color:#232A33;font:16px/1.55 -apple-system,"Segoe UI",Inter,Helvetica,Arial,sans-serif;max-width:900px;margin:0 auto;padding:30px 20px 70px}
+h1{font-size:26px} .sub{color:#66707C;font-size:14.5px;margin:6px 0 22px}
+section{background:#fff;border:1px solid #D9D6CD;border-radius:12px;padding:18px 20px;margin-bottom:18px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+h2{font-size:17px}
+button{font:14px/1 inherit;font-weight:700;padding:10px 16px;border-radius:9px;border:1px solid #2C3E5D;background:#2C3E5D;color:#fff;cursor:pointer;white-space:nowrap}
+button.done{background:#2F6B4F;border-color:#2F6B4F}
+pre{white-space:pre-wrap;font:13px/1.5 "SF Mono",Menlo,Consolas,monospace;background:#EFEDE6;border:1px solid #E0DDD3;border-radius:9px;padding:12px 14px}
+a{color:#C65A32}
+</style></head><body>
+<h1>The Swipe Fee Auditor — the exact prompts</h1>
+<div class="sub">Word for word, as sent in the episode. Paste them into your AI assistant in order — prompts 2 and 3 exist because the first two versions were wrong in ways worth understanding. The tool itself: <a href="index.html">try it here</a> · <a href="Swipe_Fee_Auditor_BUNDLE.zip">download everything (zip)</a></div>
+<section><div class="head"><h2>Prompt 1 — build the whole machine</h2><button data-t="p1">Copy this prompt</button></div><pre id="p1">Build me a single HTML file I can open in my browser, no internet, no account, that audits my
+card processing fees.
+
+What it&#x27;s for: I run a small shop and take cards. My processing agreement says I pay a quoted
+rate (a percentage plus a few cents per transaction), but the monthly fees on my statements
+feel bigger than that. I want to know what I am overpaying.
+
+Data in: one paste. A CSV with columns Month, Card Sales, Transactions, Fees — one row per
+monthly statement: the month, total card sales that month, how many card transactions, and the
+total fees the processor took.
+
+What I want out: for every month, the fee rate I actually paid versus what my quoted rate
+predicts, and the dollars of difference. Show your arithmetic on screen — rates, not just a
+verdict.</pre></section>
+<section><div class="head"><h2>Prompt 2 — refuse garbage, count both halves of the quote</h2><button data-t="p2">Copy this prompt</button></div><pre id="p2">The first version read my paste&#x27;s TOTAL summary line as one more month and double-counted the
+year, let a comma inside a quoted number shred a row into garbage, and forgot the
+per-transaction part of my quote entirely — so it told me I was overpaying triple the truth.
+Rebuild the rules:
+
+- A month only counts if it reads YYYY-MM. A duplicate month is refused, the first row kept.
+  Summary rows, typo months and anything unreadable are refused OUT LOUD with the row number
+  and the reason. Never guess.
+- What the quote predicts = card sales × my quoted percentage PLUS transactions × my
+  per-transaction fee. Both halves, every month.
+- All money arithmetic in whole integer cents with one written-down rounding rule (round half
+  up). No floating-point dollars anywhere.
+- Drift keeps its sign. A month where the processor billed me UNDER quote shows as negative —
+  a credit is information, not an error to hide.
+- An alert line I can set: flag a month when its drift is STRICTLY MORE than my threshold in
+  basis points. And a jump line: flag a month whose drift leapt more than my month-to-month
+  threshold. Exactly at the line is quiet — more-than means more-than.</pre></section>
+<section><div class="head"><h2>Prompt 3 — make it trustworthy</h2><button data-t="p3">Copy this prompt</button></div><pre id="p3">Now make it trustworthy enough to take to my processor.
+
+- The page audits itself on every run: rows in must equal rows kept plus rows refused; the
+  year&#x27;s drift summed two independent ways and compared to the cent; dollars over quote minus
+  dollars under quote must equal the net drift exactly.
+- A blank transaction count keeps its month — labeled, with the prediction honestly
+  understated and a note saying the per-transaction part is missing. A dropped month is a lie
+  of omission.
+- If more than thirty percent of the rows are refused, print DO NOT TRUST THIS AUDIT across
+  the top and say why. A tool that cannot be loud about garbage input will eventually be quiet
+  about mine.
+- Settings in plain sight: my quoted percentage, my per-transaction cents, the drift alert in
+  basis points, the jump alert in basis points. Changing any of them visibly changes the page.
+- Give me the whole audit as a CSV download, and keep everything inside this one file —
+  nothing I paste ever leaves my machine.</pre></section>
+<script>
+for(const b of document.querySelectorAll('button[data-t]')) b.addEventListener('click',()=>{
+  const ta=document.createElement('textarea');ta.value=document.getElementById(b.dataset.t).textContent;document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy')}catch(e){}
+  document.body.removeChild(ta);b.textContent='Copied';b.classList.add('done');
+  setTimeout(()=>{b.textContent='Copy this prompt';b.classList.remove('done')},3000);
+});
+</script></body></html>

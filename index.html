@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Swipe Fee Auditor</title>
+<style>
+:root{--ink:#232A33;--dim:#66707C;--line:#D9D6CD;--paper:#F4F3EE;--panel:#FFFFFF;--acc:#2C3E5D;--sig:#C65A32;--warn:#A4312A;--ok:#2F6B4F;
+--mono:"SF Mono",Menlo,Consolas,monospace;--sans:-apple-system,"Segoe UI",Inter,Helvetica,Arial,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font:16px/1.5 var(--sans);padding:26px 30px 60px}
+h1{font-size:26px;letter-spacing:-.01em}
+h1 small{font-size:14px;color:var(--dim);font-weight:400;margin-left:10px}
+.sub{color:var(--dim);font-size:14px;margin:4px 0 16px}
+#banner{display:none;background:var(--warn);color:#fff;font-weight:800;font-size:19px;padding:12px 18px;border-radius:10px;margin:0 0 16px}
+.paste{margin-bottom:14px}
+textarea{width:100%;height:130px;font:12px/1.4 var(--mono);border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--panel);color:var(--ink)}
+label{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:5px}
+.bar{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:18px}
+.bar .f{display:flex;flex-direction:column;gap:5px}
+input[type=number]{font:15px var(--sans);padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);width:96px}
+button{font:15px/1 var(--sans);font-weight:700;padding:11px 20px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.note{font-size:13px;color:var(--dim)}
+#fict{display:none;font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--sig);border:1px solid var(--sig);border-radius:7px;padding:4px 10px}
+#tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:6px 0 20px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.tile .k{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.tile .v{font-size:29px;font-weight:800;margin-top:6px;font-variant-numeric:tabular-nums;padding:2px 0}
+.tile .s{font-size:12px;color:var(--dim);margin-top:3px}
+.tile.acc .v{color:var(--acc)} .tile.warn .v{color:var(--warn)} .tile.sig .v{color:var(--sig)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+section h2{font-size:17px;margin-bottom:4px}
+section .why{font-size:13px;color:var(--dim);margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);text-align:left;padding:5px 8px;border-bottom:2px solid var(--line)}
+td{padding:6px 8px;border-top:1px solid #ECEAE2;font-variant-numeric:tabular-nums;vertical-align:top}
+td.n,th.n{text-align:right}
+.chip{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.05em;border-radius:6px;padding:2px 7px;margin-left:6px;vertical-align:1px}
+.chip.drift{color:#fff;background:var(--sig)}
+.chip.jump{color:#fff;background:var(--warn)}
+.chip.nocount{color:var(--dim);background:#ECEAE2}
+.d.up{color:var(--warn);font-weight:700}.d.dn{color:var(--ok);font-weight:700}
+#recon{font:13.5px/1.7 var(--mono);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 20px}
+#recon .ok{color:var(--ok);font-weight:700} #recon .bad{color:var(--warn);font-weight:700}
+footer{margin-top:24px;font-size:12.5px;color:var(--dim)}
+@media (max-width:900px){#tiles{grid-template-columns:repeat(2,1fr)}}
+</style></head><body>
+<h1>The Swipe Fee Auditor <small>the rate you were quoted, against the rate you actually paid</small></h1>
+<div class="sub">Everything runs in this page. Nothing you paste leaves your machine. Four numbers a month off each card statement is all it asks. <span id="fict">fictional sample data</span></div>
+<div id="banner"></div>
+<div class="paste"><label>monthly statement lines (CSV: Month, Card Sales, Transactions, Fees &mdash; Month as YYYY-MM)</label><textarea id="csv" spellcheck="false"></textarea></div>
+<div class="bar">
+  <button id="sample">Load the sample shop</button>
+  <button id="go" class="primary">Audit it</button>
+  <div class="f"><label for="s_pct">quoted rate %</label><input id="s_pct" type="number" value="2.60" min="0" step="0.01"></div>
+  <div class="f"><label for="s_txn">quoted &cent; per transaction</label><input id="s_txn" type="number" value="10" min="0" step="1"></div>
+  <div class="f"><label for="s_drift">drift alert (bps over quote)</label><input id="s_drift" type="number" value="10" min="0" step="1"></div>
+  <div class="f"><label for="s_jump">jump alert (bps month-to-month)</label><input id="s_jump" type="number" value="15" min="0" step="1"></div>
+  <button id="dl">Download the audit (CSV)</button>
+</div>
+<div id="out" style="display:none">
+<div id="tiles">
+  <div class="tile acc"><div class="k">What you actually paid</div><div class="v" id="t_eff">&mdash;</div><div class="s" id="t_eff_s"></div></div>
+  <div class="tile"><div class="k">What your quote predicts</div><div class="v" id="t_exp">&mdash;</div><div class="s" id="t_exp_s"></div></div>
+  <div class="tile sig"><div class="k">Paid above quote</div><div class="v" id="t_over">&mdash;</div><div class="s" id="t_over_s"></div></div>
+  <div class="tile warn"><div class="k">Last month's drift, kept for a year</div><div class="v" id="t_run">&mdash;</div><div class="s" id="t_run_s"></div></div>
+</div>
+<section><h2>Month by month</h2>
+<div class="why" id="monthswhy"></div>
+<table><thead><tr><th>Month</th><th class="n">Card sales</th><th class="n">Txns</th><th class="n">Fees</th><th class="n">Quote predicts</th><th class="n">You paid</th><th class="n">Drift</th><th class="n">Drift $</th></tr></thead><tbody id="monT"></tbody></table></section>
+<section><h2>Rows this page refused</h2>
+<div class="why">A row that can't be trusted is refused and listed with its reason &mdash; never silently swallowed. Summary rows, duplicate months and unreadable numbers all land here.</div>
+<table><thead><tr><th class="n">Row</th><th>Month cell</th><th>Reason</th></tr></thead><tbody id="refT"></tbody></table></section>
+<div id="recon"></div>
+</div>
+<footer>The Swipe Fee Auditor &middot; built on "Build It With AI" &middot; one file, no internet, no account. The sample shop (Larkspur Frame &amp; Print) is fictional. It shows where your statement moved away from your quote; only your processor can say why.</footer>
+<script>// The Swipe Fee Auditor — final engine (Episode 31). All money in integer cents; rates in
+// tenths of a basis point (deci-bps); every division through halfUpDiv so two implementations
+// cannot drift. window.SF.audit(csv, settings) -> report object.
+(function (root) {
+  "use strict";
+  const DEF = { quotePctCp: 260, perTxnC: 10, driftAlertBps: 10, jumpAlertBps: 15 };
+
+  function splitCsv(text) {
+    const rows = [];
+    let row = [], cell = "", q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) {
+        if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+        else cell += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === ",") { row.push(cell); cell = ""; }
+      else if (ch === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+      else if (ch !== "\r") cell += ch;
+    }
+    if (cell.length || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter(r => r.length > 1 || (r[0] || "").trim() !== "");
+  }
+
+  const halfUpDiv = (a, b) => Math.floor((2 * a + b) / (2 * b));
+  const sHalfUpDiv = (a, b) => (a < 0 ? -1 : 1) * halfUpDiv(Math.abs(a), b);
+
+  function cents(s, allowNeg) {
+    const m = /^\s*\$?\s*(-?)([0-9][0-9,]*)(?:\.([0-9]{1,2}))?\s*$/.exec(s || "");
+    if (!m) return null;
+    if (m[1] === "-" && !allowNeg) return "NEG";
+    const whole = parseInt(m[2].replace(/,/g, ""), 10);
+    const frac = m[3] ? (m[3].length === 1 ? +m[3] * 10 : +m[3]) : 0;
+    return (m[1] === "-" ? -1 : 1) * (whole * 100 + frac);
+  }
+  function wholeNum(s) {
+    const m = /^\s*([0-9][0-9,]*)\s*$/.exec(s || "");
+    if (!m) return null;
+    return parseInt(m[1].replace(/,/g, ""), 10);
+  }
+  const MONTH = /^\s*([0-9]{4})-(0[1-9]|1[0-2])\s*$/;
+  const fmtMoney = c => (c < 0 ? "-$" : "$") + Math.abs(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtBps = d => (d < 0 ? "-" : "+") + Math.floor(Math.abs(d) / 10) + "." + (Math.abs(d) % 10) + " bps";
+  const fmtRate = d => { const cp = sHalfUpDiv(d, 10); const a = Math.abs(cp);
+    return (cp < 0 ? "-" : "") + Math.floor(a / 100) + "." + String(a % 100).padStart(2, "0") + "%"; };
+
+  function audit(csv, settings) {
+    const S = Object.assign({}, DEF, settings || {});
+    const all = splitCsv(csv);
+    if (!all.length) throw new Error("Paste your statement months (or load the sample).");
+    const h = all[0].map(s => s.trim().toLowerCase());
+    const idx = n => h.indexOf(n);
+    for (const n of ["month", "card sales", "transactions", "fees"])
+      if (idx(n) === -1) throw new Error("The paste is missing a “" + n + "” column.");
+    const kept = new Map(); // month -> row record
+    const refused = [];
+    let rowsIn = 0;
+    for (let r = 1; r < all.length; r++) {
+      rowsIn++;
+      const row = all[r], line = r + 1;
+      const rawMonth = (row[idx("month")] || "").trim();
+      const mm = MONTH.exec(rawMonth);
+      if (!mm) { refused.push({ line, month: rawMonth || "(blank)", reason: "month unreadable — use YYYY-MM" }); continue; }
+      const month = mm[1] + "-" + mm[2];
+      if (kept.has(month)) { refused.push({ line, month, reason: "duplicate month — the first row was kept" }); continue; }
+      const vol = cents(row[idx("card sales")], true);
+      if (vol === null || vol === "NEG") { refused.push({ line, month, reason: "card sales unreadable: “" + (row[idx("card sales")] || "").trim() + "”" }); continue; }
+      if (vol <= 0) { refused.push({ line, month, reason: "no card sales that month — nothing to rate" }); continue; }
+      const rawTx = (row[idx("transactions")] || "").trim();
+      let txns = null;
+      if (rawTx !== "") {
+        txns = wholeNum(rawTx);
+        if (txns === null || txns < 1) { refused.push({ line, month, reason: "transaction count unreadable: “" + rawTx + "”" }); continue; }
+      }
+      const fees = cents(row[idx("fees")], true);
+      if (fees === null || fees === "NEG") { refused.push({ line, month, reason: "fees unreadable: “" + (row[idx("fees")] || "").trim() + "”" }); continue; }
+      if (fees < 0) { refused.push({ line, month, reason: "negative fees — check the statement" }); continue; }
+      kept.set(month, { month, volume_c: vol, txns, fees_c: fees });
+    }
+    const rows = [...kept.values()].sort((a, b) => (a.month < b.month ? -1 : 1));
+    for (const R of rows) {
+      R.expected_c = halfUpDiv(R.volume_c * S.quotePctCp, 10000) + (R.txns === null ? 0 : R.txns * S.perTxnC);
+      R.drift_c = R.fees_c - R.expected_c;
+      R.eff_dbps = halfUpDiv(R.fees_c * 100000, R.volume_c);
+      R.exp_dbps = halfUpDiv(R.expected_c * 100000, R.volume_c);
+      R.drift_dbps = R.eff_dbps - R.exp_dbps;
+      R.tags = [];
+      if (R.txns === null) R.tags.push("NOCOUNT");
+      if (R.drift_dbps > S.driftAlertBps * 10) R.tags.push("DRIFT");
+    }
+    for (let i = 1; i < rows.length; i++)
+      if (rows[i].drift_dbps - rows[i - 1].drift_dbps > S.jumpAlertBps * 10) rows[i].tags.push("JUMP");
+
+    const sum = f => rows.reduce((s, r) => s + f(r), 0);
+    const totals = { volume_c: sum(r => r.volume_c), fees_c: sum(r => r.fees_c),
+      expected_c: sum(r => r.expected_c) };
+    totals.drift_c = totals.fees_c - totals.expected_c;
+    totals.overQuote_c = sum(r => Math.max(r.drift_c, 0));
+    totals.underQuote_c = sum(r => Math.max(-r.drift_c, 0));
+    totals.eff_dbps = rows.length ? halfUpDiv(totals.fees_c * 100000, totals.volume_c) : 0;
+    totals.exp_dbps = rows.length ? halfUpDiv(totals.expected_c * 100000, totals.volume_c) : 0;
+
+    const n3 = Math.min(3, rows.length);
+    const avg = arr => (arr.length ? sHalfUpDiv(arr.reduce((s, r) => s + r.eff_dbps, 0), arr.length) : 0);
+    const creep = { first_dbps: avg(rows.slice(0, n3)), last_dbps: avg(rows.slice(rows.length - n3)) };
+    creep.creep_dbps = creep.last_dbps - creep.first_dbps;
+
+    let worstMonth = null;
+    for (const r of rows) if (!worstMonth || r.drift_c > worstMonth.drift_c) worstMonth = r;
+    let biggestJump = null;
+    for (let i = 1; i < rows.length; i++) {
+      const step = rows[i].drift_dbps - rows[i - 1].drift_dbps;
+      if (!biggestJump || step > biggestJump.step_dbps) biggestJump = { month: rows[i].month, step_dbps: step };
+    }
+    const runRate_c = rows.length ? rows[rows.length - 1].drift_c * 12 : 0;
+
+    const counts = { rowsIn, kept: rows.length, refused: refused.length,
+      nocount: rows.filter(r => r.tags.includes("NOCOUNT")).length,
+      driftFlags: rows.filter(r => r.tags.includes("DRIFT")).length,
+      jumpFlags: rows.filter(r => r.tags.includes("JUMP")).length };
+    const rowsTie = counts.rowsIn === counts.kept + counts.refused;
+    const driftTie = totals.drift_c === sum(r => r.drift_c);
+    const splitTie = totals.overQuote_c - totals.underQuote_c === totals.drift_c;
+    const refusedShare_tenths = rowsIn ? sHalfUpDiv(refused.length * 1000, rowsIn) : 0;
+    const trusted = rowsTie && driftTie && splitTie && refusedShare_tenths <= 300;
+    let banner = "";
+    if (!trusted) {
+      banner = "DO NOT TRUST THIS AUDIT — " + (!rowsTie ? "the row buckets do not tie."
+        : !driftTie ? "the drift totals do not tie."
+        : !splitTie ? "the over/under split does not tie."
+        : "too many rows refused (" + (refusedShare_tenths / 10).toFixed(1) + "% — more than 30%). Fix the paste and run it again.");
+    }
+    return { settings: S, counts, totals, creep,
+      worstMonth: worstMonth ? worstMonth.month : null,
+      biggestJump, runRate_c,
+      rows: rows.map(r => ({ month: r.month, volume_c: r.volume_c, txns: r.txns, fees_c: r.fees_c,
+        expected_c: r.expected_c, drift_c: r.drift_c, eff_dbps: r.eff_dbps, exp_dbps: r.exp_dbps,
+        drift_dbps: r.drift_dbps, tags: r.tags })),
+      refused,
+      recon: { rowsTie, driftTie, splitTie, refusedShare_tenths, trusted, banner } };
+  }
+
+  root.SF = { audit, _cents: cents, _halfUpDiv: halfUpDiv, _sHalfUpDiv: sHalfUpDiv,
+    _fmtMoney: fmtMoney, _fmtBps: fmtBps, _fmtRate: fmtRate };
+})(typeof window !== "undefined" ? window : (typeof module !== "undefined" ? module.exports : this));
+</script>
+<script>
+const SAMPLE = "Month,Card Sales,Transactions,Fees\n2025-11,21480.00,182,587.42\n2025-12,26310.00,241,726.58\n2026-01,17940.00,149,475.96\n2026-02,19205.00,164,531.09\n2026-02,19205.00,165,543.09\n2026-13,\"18,220.00\",150,512.44\n2026-03,25000.00,200,695.00\n2026-04,22760.00,193,681.62\n2026-05,23890.00,204,708.43\n2026-06,24115.00,,708.98\n2026-07,31240.00,214,992.96\n2026-08,24480.00,207,747.76\n2026-09,23660.00,198,727.23\n2026-10,24905.00,211,770.74\nTOTAL,284985.00,,8353.77\n";
+const $=id=>document.getElementById(id);
+const money=c=>(c<0?"-$":"$")+Math.abs(c/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const bps=d=>(d<0?"−":"+")+Math.floor(Math.abs(d)/10)+"."+(Math.abs(d)%10)+" bps";
+const rate=d=>{const cp=window.SF._sHalfUpDiv(d,10);const a=Math.abs(cp);return (cp<0?"-":"")+Math.floor(a/100)+"."+String(a%100).padStart(2,"0")+"%";};
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+let LAST=null;
+function settings(){
+  return {quotePctCp:Math.round((parseFloat($("s_pct").value)||0)*100),
+          perTxnC:Math.round(parseFloat($("s_txn").value)||0),
+          driftAlertBps:Math.round(parseFloat($("s_drift").value)||0),
+          jumpAlertBps:Math.round(parseFloat($("s_jump").value)||0)};
+}
+function run(){
+  const t=$("csv").value;
+  if(!t.trim()){alert("Paste your statement months (or load the sample shop).");return;}
+  let R;
+  try{R=window.SF.audit(t,settings());}catch(e){alert(e.message);return;}
+  LAST=R;
+  $("out").style.display="block";
+  const b=$("banner");
+  if(!R.recon.trusted){b.style.display="block";b.textContent=R.recon.banner;}
+  else b.style.display="none";
+  $("t_eff").textContent=rate(R.totals.eff_dbps);
+  $("t_eff_s").textContent=money(R.totals.fees_c)+" of fees on "+money(R.totals.volume_c)+" of card sales, "+R.counts.kept+" months";
+  $("t_exp").textContent=rate(R.totals.exp_dbps);
+  $("t_exp_s").textContent="your quote: "+(R.settings.quotePctCp/100).toFixed(2)+"% + "+R.settings.perTxnC+"¢ a transaction = "+money(R.totals.expected_c);
+  $("t_over").textContent=money(R.totals.overQuote_c);
+  $("t_over_s").textContent=(R.totals.underQuote_c?money(R.totals.underQuote_c)+" under quote the other way — net "+money(R.totals.drift_c):"net "+money(R.totals.drift_c))+" · "+R.counts.driftFlags+" month"+(R.counts.driftFlags===1?"":"s")+" over your alert line";
+  $("t_run").textContent=money(R.runRate_c);
+  $("t_run_s").textContent=R.counts.kept?("the newest month drifted "+bps(R.rows[R.rows.length-1].drift_dbps)+" — that pace, held for 12 months"):"";
+  $("monthswhy").textContent="Quote predicts = card sales × your quoted % + transactions × your per-transaction fee. Drift is what the statement charged beyond that, in basis points of the month's card sales. Flags: drift past your alert line, and jumps bigger than your month-to-month line."+(R.counts.nocount?" A month with no transaction count is kept but its prediction leaves the per-transaction part out — it says so on the line.":"");
+  $("monT").innerHTML=R.rows.map(r=>{
+    const chips=(r.tags.includes("JUMP")?'<span class="chip jump">JUMP</span>':"")+
+      (r.tags.includes("DRIFT")?'<span class="chip drift">over alert</span>':"")+
+      (r.tags.includes("NOCOUNT")?'<span class="chip nocount">no txn count</span>':"");
+    const d=r.drift_dbps;
+    return `<tr><td>${esc(r.month)}${chips}</td><td class="n">${money(r.volume_c)}</td><td class="n">${r.txns===null?"—":r.txns}</td><td class="n">${money(r.fees_c)}</td><td class="n">${rate(r.exp_dbps)}</td><td class="n"><b>${rate(r.eff_dbps)}</b></td><td class="n ${d>0?"d up":(d<0?"d dn":"")}">${bps(d)}</td><td class="n ${r.drift_c>0?"d up":(r.drift_c<0?"d dn":"")}">${money(r.drift_c)}</td></tr>`;}).join("");
+  $("refT").innerHTML=R.refused.map(r=>`<tr><td class="n">${r.line}</td><td>${esc(r.month)}</td><td>${esc(r.reason)}</td></tr>`).join("")||`<tr><td colspan="3" class="note">Nothing refused.</td></tr>`;
+  const rc=R.recon;
+  $("recon").innerHTML=
+   `self-audit, run every time\n`+
+   `rows    ${R.counts.rowsIn} in = ${R.counts.kept} kept + ${R.counts.refused} refused  <span class="${rc.rowsTie?"ok":"bad"}">${rc.rowsTie?"ties":"DOES NOT TIE"}</span>\n`+
+   `money   the year's drift summed twice, compared  <span class="${rc.driftTie?"ok":"bad"}">${rc.driftTie?"to the cent":"DOES NOT TIE"}</span>\n`+
+   `split   over-quote minus under-quote equals the net drift  <span class="${rc.splitTie?"ok":"bad"}">${rc.splitTie?"to the cent":"DOES NOT TIE"}</span>\n`+
+   `refused ${(rc.refusedShare_tenths/10).toFixed(1)}% of rows  <span class="${rc.refusedShare_tenths<=300?"ok":"bad"}">${rc.refusedShare_tenths<=100?"within tolerance":"over 10% — do not trust"}</span>`;
+  window.__done=true;
+}
+$("sample").addEventListener("click",()=>{$("csv").value=SAMPLE;$("fict").style.display="inline-block";window.__done=false;run();});
+$("go").addEventListener("click",()=>{window.__done=false;run();});
+for(const id of ["s_pct","s_txn","s_drift","s_jump"]) $(id).addEventListener("change",()=>{if(LAST){window.__done=false;run();}});
+$("dl").addEventListener("click",()=>{
+  if(!LAST){alert("Audit first.");return;}
+  const rows=[["Month","Card Sales","Transactions","Fees","Quote Predicts","Effective Rate","Drift bps","Drift $","Flags"]].concat(
+    LAST.rows.map(r=>[r.month,(r.volume_c/100).toFixed(2),r.txns===null?"":r.txns,(r.fees_c/100).toFixed(2),(r.expected_c/100).toFixed(2),rate(r.eff_dbps),(r.drift_dbps/10).toFixed(1),(r.drift_c/100).toFixed(2),r.tags.join("+")]));
+  const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n");
+  const b=new Blob([csv],{type:"text/csv"});const u=URL.createObjectURL(b);
+  const a=document.createElement("a");a.href=u;a.download="swipe_fee_audit.csv";a.click();URL.revokeObjectURL(u);
+});
+window.__loaded=true;
+</script></body></html>
