@@ -8,9 +8,9 @@ worth understanding before you trust any tool with your fee math.
 Build me a single HTML file I can open in my browser, no internet, no account, that audits my
 card processing fees.
 
-What it's for: I run a small shop and take cards. My processing agreement says I pay a quoted
-rate (a percentage plus a few cents per transaction), but the monthly fees on my statements
-feel bigger than that. I want to know what I am overpaying.
+What it's for: I run a small shop and take cards. My processing agreement says my deal is
+2.6% plus 10 cents per transaction, but the monthly fees on my statements feel bigger than
+that. I want to know what I am overpaying.
 
 Data in: one paste. A CSV with columns Month, Card Sales, Transactions, Fees — one row per
 monthly statement: the month, total card sales that month, how many card transactions, and the

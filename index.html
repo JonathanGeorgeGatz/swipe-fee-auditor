@@ -39,7 +39,7 @@ td.n,th.n{text-align:right}
 .chip.jump{color:#fff;background:var(--warn)}
 .chip.nocount{color:var(--dim);background:#ECEAE2}
 .d.up{color:var(--warn);font-weight:700}.d.dn{color:var(--ok);font-weight:700}
-#recon{font:13.5px/1.7 var(--mono);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 20px}
+#recon{white-space:pre-wrap;font:13.5px/1.7 var(--mono);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 20px}
 #recon .ok{color:var(--ok);font-weight:700} #recon .bad{color:var(--warn);font-weight:700}
 footer{margin-top:24px;font-size:12.5px;color:var(--dim)}
 @media (max-width:900px){#tiles{grid-template-columns:repeat(2,1fr)}}
@@ -64,7 +64,7 @@ footer{margin-top:24px;font-size:12.5px;color:var(--dim)}
   <div class="tile sig"><div class="k">Paid above quote</div><div class="v" id="t_over">&mdash;</div><div class="s" id="t_over_s"></div></div>
   <div class="tile warn"><div class="k">Last month's drift, kept for a year</div><div class="v" id="t_run">&mdash;</div><div class="s" id="t_run_s"></div></div>
 </div>
-<section><h2>Month by month</h2>
+<section id="months"><h2>Month by month</h2>
 <div class="why" id="monthswhy"></div>
 <table><thead><tr><th>Month</th><th class="n">Card sales</th><th class="n">Txns</th><th class="n">Fees</th><th class="n">Quote predicts</th><th class="n">You paid</th><th class="n">Drift</th><th class="n">Drift $</th></tr></thead><tbody id="monT"></tbody></table></section>
 <section><h2>Rows this page refused</h2>
@@ -220,11 +220,11 @@ footer{margin-top:24px;font-size:12.5px;color:var(--dim)}
 })(typeof window !== "undefined" ? window : (typeof module !== "undefined" ? module.exports : this));
 </script>
 <script>
-const SAMPLE = "Month,Card Sales,Transactions,Fees\n2025-11,21480.00,182,587.42\n2025-12,26310.00,241,726.58\n2026-01,17940.00,149,475.96\n2026-02,19205.00,164,531.09\n2026-02,19205.00,165,543.09\n2026-13,\"18,220.00\",150,512.44\n2026-03,25000.00,200,695.00\n2026-04,22760.00,193,681.62\n2026-05,23890.00,204,708.43\n2026-06,24115.00,,708.98\n2026-07,31240.00,214,992.96\n2026-08,24480.00,207,747.76\n2026-09,23660.00,198,727.23\n2026-10,24905.00,211,770.74\nTOTAL,284985.00,,8353.77\n";
+const SAMPLE = "Month,Card Sales,Transactions,Fees\n2025-11,21480.00,182,587.42\n2025-12,26310.00,241,726.58\n2026-01,17940.00,149,475.96\n2026-02,19205.00,164,531.09\n2026-02,19205.00,165,543.09\n2026-13,\"18,220.00\",150,512.44\n2026-03,25000.00,200,695.00\n2026-04,22760.00,193,681.62\n2026-05,23890.00,204,708.43\n2026-06,24115.00,,708.98\n2026-07,31240.00,214,992.96\n2026-08,24505.00,207,748.41\n2026-09,23660.00,198,727.23\n2026-10,24880.00,211,770.09\nTOTAL,284985.00,,8353.77\n";
 const $=id=>document.getElementById(id);
 const money=c=>(c<0?"-$":"$")+Math.abs(c/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const bps=d=>(d<0?"−":"+")+Math.floor(Math.abs(d)/10)+"."+(Math.abs(d)%10)+" bps";
-const rate=d=>{const cp=window.SF._sHalfUpDiv(d,10);const a=Math.abs(cp);return (cp<0?"-":"")+Math.floor(a/100)+"."+String(a%100).padStart(2,"0")+"%";};
+const rate=(num_c,den_c)=>{if(!den_c)return "—";const cp=window.SF._sHalfUpDiv(num_c*10000,den_c);const a=Math.abs(cp);return (cp<0?"-":"")+Math.floor(a/100)+"."+String(a%100).padStart(2,"0")+"%";};   // rounded once, from cents
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 let LAST=null;
 function settings(){
@@ -243,9 +243,11 @@ function run(){
   const b=$("banner");
   if(!R.recon.trusted){b.style.display="block";b.textContent=R.recon.banner;}
   else b.style.display="none";
-  $("t_eff").textContent=rate(R.totals.eff_dbps);
+  $("tiles").style.display=R.recon.trusted?"":"none";        // untrusted: nothing priced
+  $("months").style.display=R.recon.trusted?"":"none";
+  $("t_eff").textContent=rate(R.totals.fees_c,R.totals.volume_c);
   $("t_eff_s").textContent=money(R.totals.fees_c)+" of fees on "+money(R.totals.volume_c)+" of card sales, "+R.counts.kept+" months";
-  $("t_exp").textContent=rate(R.totals.exp_dbps);
+  $("t_exp").textContent=rate(R.totals.expected_c,R.totals.volume_c);
   $("t_exp_s").textContent="your quote: "+(R.settings.quotePctCp/100).toFixed(2)+"% + "+R.settings.perTxnC+"¢ a transaction = "+money(R.totals.expected_c);
   $("t_over").textContent=money(R.totals.overQuote_c);
   $("t_over_s").textContent=(R.totals.underQuote_c?money(R.totals.underQuote_c)+" under quote the other way — net "+money(R.totals.drift_c):"net "+money(R.totals.drift_c))+" · "+R.counts.driftFlags+" month"+(R.counts.driftFlags===1?"":"s")+" over your alert line";
@@ -257,7 +259,7 @@ function run(){
       (r.tags.includes("DRIFT")?'<span class="chip drift">over alert</span>':"")+
       (r.tags.includes("NOCOUNT")?'<span class="chip nocount">no txn count</span>':"");
     const d=r.drift_dbps;
-    return `<tr><td>${esc(r.month)}${chips}</td><td class="n">${money(r.volume_c)}</td><td class="n">${r.txns===null?"—":r.txns}</td><td class="n">${money(r.fees_c)}</td><td class="n">${rate(r.exp_dbps)}</td><td class="n"><b>${rate(r.eff_dbps)}</b></td><td class="n ${d>0?"d up":(d<0?"d dn":"")}">${bps(d)}</td><td class="n ${r.drift_c>0?"d up":(r.drift_c<0?"d dn":"")}">${money(r.drift_c)}</td></tr>`;}).join("");
+    return `<tr><td>${esc(r.month)}${chips}</td><td class="n">${money(r.volume_c)}</td><td class="n">${r.txns===null?"—":r.txns}</td><td class="n">${money(r.fees_c)}</td><td class="n">${rate(r.expected_c,r.volume_c)}</td><td class="n"><b>${rate(r.fees_c,r.volume_c)}</b></td><td class="n ${d>0?"d up":(d<0?"d dn":"")}">${bps(d)}</td><td class="n ${r.drift_c>0?"d up":(r.drift_c<0?"d dn":"")}">${money(r.drift_c)}</td></tr>`;}).join("");
   $("refT").innerHTML=R.refused.map(r=>`<tr><td class="n">${r.line}</td><td>${esc(r.month)}</td><td>${esc(r.reason)}</td></tr>`).join("")||`<tr><td colspan="3" class="note">Nothing refused.</td></tr>`;
   const rc=R.recon;
   $("recon").innerHTML=
@@ -265,7 +267,7 @@ function run(){
    `rows    ${R.counts.rowsIn} in = ${R.counts.kept} kept + ${R.counts.refused} refused  <span class="${rc.rowsTie?"ok":"bad"}">${rc.rowsTie?"ties":"DOES NOT TIE"}</span>\n`+
    `money   the year's drift summed twice, compared  <span class="${rc.driftTie?"ok":"bad"}">${rc.driftTie?"to the cent":"DOES NOT TIE"}</span>\n`+
    `split   over-quote minus under-quote equals the net drift  <span class="${rc.splitTie?"ok":"bad"}">${rc.splitTie?"to the cent":"DOES NOT TIE"}</span>\n`+
-   `refused ${(rc.refusedShare_tenths/10).toFixed(1)}% of rows  <span class="${rc.refusedShare_tenths<=300?"ok":"bad"}">${rc.refusedShare_tenths<=100?"within tolerance":"over 10% — do not trust"}</span>`;
+   `refused ${(rc.refusedShare_tenths/10).toFixed(1)}% of rows  <span class="${rc.refusedShare_tenths<=300?"ok":"bad"}">${rc.refusedShare_tenths<=300?"within the 30% tolerance":"over 30% — do not trust"}</span>`;
   window.__done=true;
 }
 $("sample").addEventListener("click",()=>{$("csv").value=SAMPLE;$("fict").style.display="inline-block";window.__done=false;run();});
@@ -273,8 +275,9 @@ $("go").addEventListener("click",()=>{window.__done=false;run();});
 for(const id of ["s_pct","s_txn","s_drift","s_jump"]) $(id).addEventListener("change",()=>{if(LAST){window.__done=false;run();}});
 $("dl").addEventListener("click",()=>{
   if(!LAST){alert("Audit first.");return;}
+  if(!LAST.recon.trusted){alert("This audit is not trustworthy — fix the paste first.");return;}
   const rows=[["Month","Card Sales","Transactions","Fees","Quote Predicts","Effective Rate","Drift bps","Drift $","Flags"]].concat(
-    LAST.rows.map(r=>[r.month,(r.volume_c/100).toFixed(2),r.txns===null?"":r.txns,(r.fees_c/100).toFixed(2),(r.expected_c/100).toFixed(2),rate(r.eff_dbps),(r.drift_dbps/10).toFixed(1),(r.drift_c/100).toFixed(2),r.tags.join("+")]));
+    LAST.rows.map(r=>[r.month,(r.volume_c/100).toFixed(2),r.txns===null?"":r.txns,(r.fees_c/100).toFixed(2),(r.expected_c/100).toFixed(2),rate(r.fees_c,r.volume_c),(r.drift_dbps/10).toFixed(1),(r.drift_c/100).toFixed(2),r.tags.join("+")]));
   const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n");
   const b=new Blob([csv],{type:"text/csv"});const u=URL.createObjectURL(b);
   const a=document.createElement("a");a.href=u;a.download="swipe_fee_audit.csv";a.click();URL.revokeObjectURL(u);
