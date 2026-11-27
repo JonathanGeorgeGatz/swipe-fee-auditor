@@ -18,9 +18,10 @@ WHAT'S IN THIS FOLDER
                              blank transaction count; truncates cents)
 
 HOW TO USE IT ON YOUR OWN STATEMENTS
-1. Open Swipe_Fee_Auditor.html. Click "Load the sample shop" to see it work.
+1. Open Swipe_Fee_Auditor.html. Click "Try the sample business" to see it work.
 2. From each monthly statement, copy four numbers into a CSV with columns:
    Month, Card Sales, Transactions, Fees   (Month as YYYY-MM, e.g. 2026-07)
+   Drop that file on the page (or paste it under "Or paste it").
 3. Type the rate your agreement quotes you (the percentage and the cents per transaction).
 4. Read the drift column. Flags mark months past your alert line and month-to-month jumps.
    The page refuses what it cannot read and says why, out loud.

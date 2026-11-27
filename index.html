@@ -2,77 +2,269 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>The Swipe Fee Auditor</title>
+<meta name="description" content="Free, offline swipe fee auditor: four numbers a month off your card statements, and the drift between your quoted rate and the rate you actually paid — in basis points and dollars.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23e1251b'/%3E%3Crect x='8' y='40' width='10' height='16' fill='%23fff'/%3E%3Crect x='22' y='30' width='10' height='26' fill='%23fff'/%3E%3Crect x='36' y='18' width='10' height='38' fill='%23fff'/%3E%3Crect x='50' y='8' width='6' height='48' fill='%23111'/%3E%3C/svg%3E">
+<!-- IDENTITY: "Swiss Poster" — International Typographic Style: strict 12-column grid, huge asymmetric grotesk type,
+     black + signal red + grey, numbers as graphic elements, no rounded corners, no shadows. (11-27 identity rule) -->
 <style>
-:root{--ink:#232A33;--dim:#66707C;--line:#D9D6CD;--paper:#F4F3EE;--panel:#FFFFFF;--acc:#2C3E5D;--sig:#C65A32;--warn:#A4312A;--ok:#2F6B4F;
---mono:"SF Mono",Menlo,Consolas,monospace;--sans:-apple-system,"Segoe UI",Inter,Helvetica,Arial,sans-serif}
+:root{
+  --paper:#f2f1ed; --sheet:#f2f1ed; --ink:#111111; --ink-2:#3a3a3a; --grey:#8b8b86; --rule:#111111; --hair:#cfcdc6;
+  --red:#e1251b; --red-ink:#ffffff; --redbg:#fbe3e1; --ok:#111111; --okmark:#1f7a3f;
+  --f:"Helvetica Neue",Helvetica,"Nimbus Sans","Arial Nova",Arial,"Liberation Sans",system-ui,sans-serif;
+  --m:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --paper:#0e0e0e; --sheet:#0e0e0e; --ink:#f2f1ed; --ink-2:#c9c8c2; --grey:#85847f; --rule:#f2f1ed; --hair:#2e2e2c;
+  --red:#ff3b30; --red-ink:#0e0e0e; --redbg:#2a0f0d; --okmark:#5fd38b;}}
+:root[data-theme=dark]{
+  --paper:#0e0e0e; --sheet:#0e0e0e; --ink:#f2f1ed; --ink-2:#c9c8c2; --grey:#85847f; --rule:#f2f1ed; --hair:#2e2e2c;
+  --red:#ff3b30; --red-ink:#0e0e0e; --redbg:#2a0f0d; --okmark:#5fd38b;}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--paper);color:var(--ink);font:16px/1.5 var(--sans);padding:26px 30px 60px}
-h1{font-size:26px;letter-spacing:-.01em}
-h1 small{font-size:14px;color:var(--dim);font-weight:400;margin-left:10px}
-.sub{color:var(--dim);font-size:14px;margin:4px 0 16px}
-#banner{display:none;background:var(--warn);color:#fff;font-weight:800;font-size:19px;padding:12px 18px;border-radius:10px;margin:0 0 16px}
-.paste{margin-bottom:14px}
-textarea{width:100%;height:130px;font:12px/1.4 var(--mono);border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--panel);color:var(--ink)}
-label{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:5px}
-.bar{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:18px}
-.bar .f{display:flex;flex-direction:column;gap:5px}
-input[type=number]{font:15px var(--sans);padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);width:96px}
-button{font:15px/1 var(--sans);font-weight:700;padding:11px 20px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
-button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
-.note{font-size:13px;color:var(--dim)}
-#fict{display:none;font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--sig);border:1px solid var(--sig);border-radius:7px;padding:4px 10px}
-#tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:6px 0 20px}
-.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
-.tile .k{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
-.tile .v{font-size:29px;font-weight:800;margin-top:6px;font-variant-numeric:tabular-nums;padding:2px 0}
-.tile .s{font-size:12px;color:var(--dim);margin-top:3px}
-.tile.acc .v{color:var(--acc)} .tile.warn .v{color:var(--warn)} .tile.sig .v{color:var(--sig)}
-section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
-section h2{font-size:17px;margin-bottom:4px}
-section .why{font-size:13px;color:var(--dim);margin-bottom:10px}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);text-align:left;padding:5px 8px;border-bottom:2px solid var(--line)}
-td{padding:6px 8px;border-top:1px solid #ECEAE2;font-variant-numeric:tabular-nums;vertical-align:top}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--paper);color:var(--ink);font:16px/1.45 var(--f);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+@media(min-width:760px){.wrap{padding:0 32px}}
+.g12{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:20px}
+.k{font:700 11px/1.3 var(--f);letter-spacing:.08em;text-transform:uppercase;color:var(--grey)}
+/* masthead */
+.redbar{height:10px;background:var(--red)}
+.mast{border-bottom:3px solid var(--rule)}
+.mast .wrap{display:flex;align-items:center;gap:16px;height:58px}
+.mark{width:30px;height:30px;background:var(--red);display:flex;align-items:flex-end;gap:2px;padding:5px;flex:none}
+.mark i{display:block;width:4px;background:#fff}
+.mark i:nth-child(1){height:6px}.mark i:nth-child(2){height:11px}.mark i:nth-child(3){height:16px}.mark i:nth-child(4){height:20px;background:#111}
+.mast b{font-weight:800;font-size:17px;letter-spacing:-.01em;white-space:nowrap}
+.off{font:700 11px var(--f);letter-spacing:.08em;text-transform:uppercase;border:1.5px solid var(--ink);padding:4px 8px;white-space:nowrap}
+.sp{flex:1}
+.mast a{font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap}
+.mast a:hover{color:var(--red)}
+.tbtn{appearance:none;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font:800 14px var(--f);padding:5px 10px;cursor:pointer;border-radius:0}
+@media(max-width:640px){.hide-s{display:none}}
+/* hero */
+.hero{padding:34px 0 26px;border-bottom:1px solid var(--rule);row-gap:18px}
+.meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 18px}
+.meta div{font:700 12px/1.35 var(--f);letter-spacing:.06em;text-transform:uppercase}
+.meta div span{display:block;color:var(--grey);font-weight:500;letter-spacing:.02em;text-transform:none}
+@media(min-width:900px){.meta{grid-column:1/4;flex-direction:column;gap:14px;padding-top:12px}}
+.hero h1{grid-column:1/-1;font-weight:800;font-size:clamp(46px,9.2vw,124px);line-height:.9;letter-spacing:-.055em}
+.hero h1 .r{color:var(--red)}
+@media(min-width:900px){.hero h1{grid-column:4/13}}
+.hero .sub{grid-column:1/-1;font-size:18px;line-height:1.4;max-width:46ch;color:var(--ink-2)}
+@media(min-width:900px){.hero .sub{grid-column:4/10}}
+/* the poster (signature visual) */
+.poster{padding:28px 0 30px;border-bottom:3px solid var(--rule);row-gap:22px;align-items:end}
+.poster .big{grid-column:1/-1}
+@media(min-width:900px){.poster .big{grid-column:1/8}}
+.pnum{font-weight:800;font-size:clamp(84px,17vw,230px);line-height:.82;letter-spacing:-.065em;font-variant-numeric:tabular-nums;margin-top:8px;white-space:nowrap}
+.pnum.idle{color:var(--hair)}
+.pside{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:0}
+@media(min-width:900px){.pside{grid-column:8/13;grid-template-columns:1fr}}
+.pside>div{border-top:1px solid var(--rule);padding:10px 0 12px}
+.pside>div:nth-child(odd){padding-right:12px}
+.pside .v{font-weight:800;font-size:clamp(26px,3.4vw,40px);letter-spacing:-.04em;line-height:1;margin-top:4px;font-variant-numeric:tabular-nums}
+.pside .red .v{color:var(--red)}
+.bars{grid-column:1/-1}
+.barrow{display:flex;align-items:flex-end;gap:6px;height:150px;border-bottom:3px solid var(--rule);margin-top:6px;position:relative}
+.barrow .zero{position:absolute;left:0;right:0;border-top:1px dashed var(--grey)}
+.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;height:100%;position:relative;min-width:0}
+.bar i{display:block;background:var(--ink)}
+.bar.flag i{background:var(--red)}
+.bar.neg i{background:var(--grey)}
+.blabels{display:flex;gap:6px;margin-top:6px}
+.blabels span{flex:1;font:700 10.5px var(--f);letter-spacing:.02em;color:var(--grey);text-align:center;white-space:nowrap;overflow:hidden;min-width:0}
+.blabels span.flag{color:var(--red)}
+.blabels .sh{display:none}
+@media(max-width:640px){.blabels .fl{display:none}.blabels .sh{display:inline}.barrow,.blabels{gap:3px}}
+.bcap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font:700 11px var(--f);letter-spacing:.06em;text-transform:uppercase}
+.legend s{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;text-decoration:none}
+/* inputs */
+.inputs{padding:26px 0 8px;row-gap:26px}
+.step{grid-column:1/-1;border-top:3px solid var(--rule);padding-top:10px}
+@media(min-width:900px){.step.s1{grid-column:1/7}.step.s2{grid-column:7/10}.step.s3{grid-column:10/13}}
+.step .no{font-weight:800;font-size:44px;line-height:.9;letter-spacing:-.05em;color:var(--red)}
+.step h2{font-size:18px;font-weight:800;letter-spacing:-.01em;margin:6px 0 12px}
+.drop{position:relative;display:block;border:2px solid var(--ink);padding:16px 18px;cursor:pointer;transition:background .1s}
+.drop:hover,.drop.over{background:var(--ink);color:var(--paper)}
+.drop:hover .k,.drop.over .k{color:var(--paper)}
+.drop.loaded{border-color:var(--red)}
+.drop strong{display:block;font-size:17px;font-weight:800}
+.drop .cols{font:12.5px var(--m);margin-top:2px}
+.drop .state{font-weight:800;font-size:13px;color:var(--red);margin-top:6px}
+.drop .state:empty{display:none}
+.drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.drop:focus-within{outline:3px solid var(--red);outline-offset:2px}
+details.paste{margin-top:10px}
+details.paste summary{cursor:pointer;font:700 12px var(--f);letter-spacing:.06em;text-transform:uppercase;list-style:none}
+details.paste summary::-webkit-details-marker{display:none}
+details.paste summary:before{content:"+ "}
+details.paste[open] summary:before{content:"− "}
+details.paste label{display:block;margin:10px 0 6px}
+textarea{width:100%;height:150px;font:12px/1.45 var(--m);border:2px solid var(--ink);border-radius:0;padding:10px;background:transparent;color:var(--ink);resize:vertical}
+.field{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid var(--hair);padding:8px 0}
+.field label{font-size:14px;font-weight:600;color:var(--ink-2)}
+.field input{width:92px;font:800 22px var(--f);letter-spacing:-.03em;text-align:right;border:0;border-bottom:2px solid var(--ink);background:transparent;color:var(--ink);padding:2px 0;border-radius:0;-moz-appearance:textfield}
+.field input:focus{outline:0;border-bottom-color:var(--red)}
+.field input::-webkit-inner-spin-button,.field input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0;border:2px solid var(--ink);margin-top:4px}
+.btn{appearance:none;border:0;border-right:2px solid var(--ink);border-radius:0;background:transparent;color:var(--ink);font:800 15px var(--f);letter-spacing:-.005em;padding:15px 20px;cursor:pointer;transition:background .1s,color .1s}
+.btn:last-child{border-right:0}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn.red{background:var(--red);color:var(--red-ink)}
+.btn.red:hover{background:var(--ink);color:var(--paper)}
+.btn.blk{background:var(--ink);color:var(--paper)}
+.btn.blk:hover{background:var(--red);color:var(--red-ink)}
+.actions .grow{flex:1 1 auto}
+@media(max-width:640px){.actions .btn{flex:1 1 50%;border-bottom:2px solid var(--ink)}.actions .btn:nth-child(2n){border-right:0}}
+.status{grid-column:1/-1;display:flex;gap:14px;flex-wrap:wrap;align-items:center;min-height:24px}
+#fict{display:none;font:800 11px var(--f);letter-spacing:.08em;text-transform:uppercase;background:var(--ink);color:var(--paper);padding:4px 8px}
+#msg{font-weight:800;color:var(--red);font-size:14.5px}
+/* results */
+#banner{display:none;background:var(--red);color:var(--red-ink);padding:22px 0 24px;margin:22px 0 0}
+#banner .wrap{display:block}
+#banner .k{color:var(--red-ink);opacity:.85}
+#banner h2{font-weight:800;font-size:clamp(28px,4.6vw,56px);line-height:.95;letter-spacing:-.04em;margin-top:6px}
+#banner p{font-size:17px;font-weight:600;margin-top:8px;max-width:70ch}
+#out{padding-top:6px}
+#tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:3px solid var(--rule);margin-top:26px}
+@media(min-width:900px){#tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tile{padding:12px 16px 18px 0;border-bottom:1px solid var(--rule);min-width:0}
+@media(min-width:900px){.tile{border-bottom:0;border-right:1px solid var(--hair);padding-left:16px}.tile:first-child{padding-left:0}.tile:last-child{border-right:0}}
+.tile .v{font-weight:800;font-size:clamp(28px,3.4vw,44px);letter-spacing:-.045em;line-height:1;margin:8px 0 8px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tile .s{font-size:13px;color:var(--ink-2)}
+.tile.red .v{color:var(--red)}
+.sec{margin-top:40px;border-top:3px solid var(--rule);padding-top:10px;row-gap:12px}
+.sec .h{grid-column:1/-1}
+@media(min-width:900px){.sec .h{grid-column:1/4}.sec .body{grid-column:4/13}}
+.sec .body{grid-column:1/-1;min-width:0}
+.sec h2{font-weight:800;font-size:26px;letter-spacing:-.035em;line-height:1}
+.sec .why{font-size:13.5px;color:var(--ink-2);margin-top:10px;max-width:60ch}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th{font:700 11px var(--f);letter-spacing:.07em;text-transform:uppercase;color:var(--grey);text-align:left;padding:8px 10px 8px 0;border-bottom:2px solid var(--rule);white-space:nowrap}
+td{padding:9px 10px 9px 0;border-bottom:1px solid var(--hair);font-variant-numeric:tabular-nums;vertical-align:top;white-space:nowrap}
+td.wrapc{white-space:normal}
 td.n,th.n{text-align:right}
-.chip{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.05em;border-radius:6px;padding:2px 7px;margin-left:6px;vertical-align:1px}
-.chip.drift{color:#fff;background:var(--sig)}
-.chip.jump{color:#fff;background:var(--warn)}
-.chip.nocount{color:var(--dim);background:#ECEAE2}
-.d.up{color:var(--warn);font-weight:700}.d.dn{color:var(--ok);font-weight:700}
-#recon{white-space:pre-wrap;font:13.5px/1.7 var(--mono);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 20px}
-#recon .ok{color:var(--ok);font-weight:700} #recon .bad{color:var(--warn);font-weight:700}
-footer{margin-top:24px;font-size:12.5px;color:var(--dim)}
-@media (max-width:900px){#tiles{grid-template-columns:repeat(2,1fr)}}
+tbody tr:hover td{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.chip{display:inline-block;font:800 10px var(--f);letter-spacing:.08em;text-transform:uppercase;padding:2px 6px;margin-left:8px;vertical-align:1px}
+.chip.drift{color:var(--red-ink);background:var(--red)}
+.chip.jump{color:var(--paper);background:var(--ink)}
+.chip.nocount{color:var(--ink);border:1px solid var(--ink);padding:1px 5px}
+.d.up{color:var(--red);font-weight:800}.d.dn{color:var(--grey);font-weight:800}
+.note{color:var(--grey)}
+#recon{list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:0;border-top:2px solid var(--rule)}
+@media(min-width:760px){#recon{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#recon li{display:flex;gap:12px;align-items:baseline;padding:10px 12px 10px 0;border-bottom:1px solid var(--hair);font-size:14px}
+#recon li b{flex:none;font:800 12px var(--f);letter-spacing:.06em;text-transform:uppercase;width:64px}
+#recon li em{font-style:normal;margin-left:auto;font-weight:800;white-space:nowrap}
+#recon li.ok em{color:var(--okmark)}
+#recon li.bad em{color:var(--red)}
+#recon li.bad b{color:var(--red)}
+.hidden{display:none}
+footer.wrap{margin-top:56px;font-size:13px;color:var(--ink-2)}
+footer .g12{border-top:3px solid var(--rule);padding:16px 0 50px;row-gap:12px}
+footer .c1{grid-column:1/-1}
+footer .c2{grid-column:1/-1}
+@media(min-width:900px){footer .c1{grid-column:1/4}footer .c2{grid-column:4/13}}
+footer b{color:var(--ink)}
+.fade{animation:fade .3s ease-out both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{.mast .sp~*,.inputs,.redbar{display:none!important} body{background:#fff;color:#000} .hero{padding-top:10px} #banner{border:3px solid #000}}
 </style></head><body>
-<h1>The Swipe Fee Auditor <small>the rate you were quoted, against the rate you actually paid</small></h1>
-<div class="sub">Everything runs in this page. Nothing you paste leaves your machine. Four numbers a month off each card statement is all it asks. <span id="fict">fictional sample data</span></div>
-<div id="banner"></div>
-<div class="paste"><label>monthly statement lines (CSV: Month, Card Sales, Transactions, Fees &mdash; Month as YYYY-MM)</label><textarea id="csv" spellcheck="false"></textarea></div>
-<div class="bar">
-  <button id="sample">Load the sample shop</button>
-  <button id="go" class="primary">Audit it</button>
-  <div class="f"><label for="s_pct">quoted rate %</label><input id="s_pct" type="number" value="2.60" min="0" step="0.01"></div>
-  <div class="f"><label for="s_txn">quoted &cent; per transaction</label><input id="s_txn" type="number" value="10" min="0" step="1"></div>
-  <div class="f"><label for="s_drift">drift alert (bps over quote)</label><input id="s_drift" type="number" value="10" min="0" step="1"></div>
-  <div class="f"><label for="s_jump">jump alert (bps month-to-month)</label><input id="s_jump" type="number" value="15" min="0" step="1"></div>
-  <button id="dl">Download the audit (CSV)</button>
-</div>
-<div id="out" style="display:none">
+<div class="redbar"></div>
+<header class="mast"><div class="wrap">
+  <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+  <b>The Swipe Fee Auditor</b><span class="off hide-s">Runs offline · nothing leaves this page</span>
+  <span class="sp"></span>
+  <a class="hide-s" href="https://jonathangeorgegatz.github.io/tools/" target="_blank" rel="noopener">More free tools</a>
+  <button class="tbtn" id="theme" aria-label="Toggle dark mode">◐</button>
+</div></header>
+
+<main>
+<section class="wrap"><div class="g12 hero">
+  <div class="meta">
+    <div>Episode 31<span>Build It With AI · free tool</span></div>
+    <div>Card processing<span>effective rate vs your quote</span></div>
+    <div>Four numbers a month<span>sales, transactions, fees</span></div>
+  </div>
+  <h1>Quoted.<br>Paid.<br><span class="r">The gap.</span></h1>
+  <p class="sub">The rate you were quoted and the rate you actually pay drift apart quietly, a line item at a time. Four numbers a month off your card statements show the drift — in basis points and in dollars. Nothing you load leaves this page.</p>
+</div></section>
+
+<section class="wrap" aria-label="Headline result"><div class="g12 poster">
+  <div class="big">
+    <div class="k" id="p_lab">What you actually paid — load a statement</div>
+    <div class="pnum idle" id="p_rate">–.––%</div>
+  </div>
+  <div class="pside">
+    <div><div class="k">Your quote predicts</div><div class="v" id="p_exp">—</div></div>
+    <div class="red"><div class="k">Paid above quote</div><div class="v" id="p_over">—</div></div>
+  </div>
+  <div class="bars" id="p_barsbox" style="display:none">
+    <div class="barrow" id="p_bars" aria-hidden="true"></div>
+    <div class="blabels" id="p_lbls" aria-hidden="true"></div>
+    <div class="bcap"><span class="k">Drift by month, basis points over your quote</span>
+      <span class="legend"><span><s style="background:var(--ink)"></s>within your alert line</span><span><s style="background:var(--red)"></s>over the alert line</span><span><s style="background:var(--grey)"></s>under quote</span></span></div>
+  </div>
+</div></section>
+
+<section class="wrap"><div class="g12 inputs">
+  <div class="step s1">
+    <div class="no">01</div><h2>Your statement months</h2>
+    <label class="drop" id="drop"><input type="file" id="file" accept=".csv,text/csv,text/plain" aria-label="Choose your statement CSV">
+      <strong>Drop the CSV here — or click to choose</strong>
+      <div class="cols">Month, Card Sales, Transactions, Fees</div>
+      <div class="k" style="margin-top:4px">Month as YYYY-MM · one row per statement</div>
+      <div class="state" id="state"></div></label>
+    <details class="paste" id="pastebox"><summary>Or paste it</summary>
+      <label class="k" for="csv">Monthly statement lines (CSV: Month, Card Sales, Transactions, Fees — Month as YYYY-MM)</label>
+      <textarea id="csv" spellcheck="false"></textarea></details>
+  </div>
+  <div class="step s2">
+    <div class="no">02</div><h2>Your quote</h2>
+    <div class="field"><label for="s_pct">Quoted rate %</label><input id="s_pct" type="number" value="2.60" min="0" step="0.01"></div>
+    <div class="field"><label for="s_txn">Quoted ¢ per transaction</label><input id="s_txn" type="number" value="10" min="0" step="1"></div>
+  </div>
+  <div class="step s3">
+    <div class="no">03</div><h2>Your alert lines</h2>
+    <div class="field"><label for="s_drift">Drift alert, bps over quote</label><input id="s_drift" type="number" value="10" min="0" step="1"></div>
+    <div class="field"><label for="s_jump">Jump alert, bps month to month</label><input id="s_jump" type="number" value="15" min="0" step="1"></div>
+  </div>
+  <div class="actions">
+    <button class="btn red" id="sample">Try the sample business</button>
+    <button class="btn blk" id="go">Audit it</button>
+    <span class="grow"></span>
+    <button class="btn" id="dl">Download the audit (CSV)</button>
+    <button class="btn" id="print">Print / PDF</button>
+  </div>
+  <div class="status"><span id="fict">Fictional sample data · Larkspur Frame &amp; Print</span><span id="msg" role="status"></span></div>
+</div></section>
+
+<div id="banner" role="alert"><div class="wrap"><div class="k">Self-audit failed</div><h2 id="bannerh">DO NOT TRUST THIS AUDIT</h2><p id="bannerp"></p></div></div>
+
+<div id="out" class="wrap" style="display:none">
 <div id="tiles">
-  <div class="tile acc"><div class="k">What you actually paid</div><div class="v" id="t_eff">&mdash;</div><div class="s" id="t_eff_s"></div></div>
+  <div class="tile"><div class="k">What you actually paid</div><div class="v" id="t_eff">&mdash;</div><div class="s" id="t_eff_s"></div></div>
   <div class="tile"><div class="k">What your quote predicts</div><div class="v" id="t_exp">&mdash;</div><div class="s" id="t_exp_s"></div></div>
-  <div class="tile sig"><div class="k">Paid above quote</div><div class="v" id="t_over">&mdash;</div><div class="s" id="t_over_s"></div></div>
-  <div class="tile warn"><div class="k">Last month's drift, kept for a year</div><div class="v" id="t_run">&mdash;</div><div class="s" id="t_run_s"></div></div>
+  <div class="tile red"><div class="k">Paid above quote</div><div class="v" id="t_over">&mdash;</div><div class="s" id="t_over_s"></div></div>
+  <div class="tile"><div class="k">Last month's drift, kept for a year</div><div class="v" id="t_run">&mdash;</div><div class="s" id="t_run_s"></div></div>
 </div>
-<section id="months"><h2>Month by month</h2>
-<div class="why" id="monthswhy"></div>
-<table><thead><tr><th>Month</th><th class="n">Card sales</th><th class="n">Txns</th><th class="n">Fees</th><th class="n">Quote predicts</th><th class="n">You paid</th><th class="n">Drift</th><th class="n">Drift $</th></tr></thead><tbody id="monT"></tbody></table></section>
-<section><h2>Rows this page refused</h2>
-<div class="why">A row that can't be trusted is refused and listed with its reason &mdash; never silently swallowed. Summary rows, duplicate months and unreadable numbers all land here.</div>
-<table><thead><tr><th class="n">Row</th><th>Month cell</th><th>Reason</th></tr></thead><tbody id="refT"></tbody></table></section>
-<div id="recon"></div>
+<section class="g12 sec" id="months"><div class="h"><h2>Month by month</h2><div class="why" id="monthswhy"></div></div>
+<div class="body tbl"><table><thead><tr><th>Month</th><th class="n">Card sales</th><th class="n">Txns</th><th class="n">Fees</th><th class="n">Quote predicts</th><th class="n">You paid</th><th class="n">Drift</th><th class="n">Drift $</th></tr></thead><tbody id="monT"></tbody></table></div></section>
+<section class="g12 sec"><div class="h"><h2>Rows this page refused</h2>
+<div class="why">A row that can't be trusted is refused and listed with its reason — never silently swallowed. Summary rows, duplicate months and unreadable numbers all land here.</div></div>
+<div class="body tbl"><table><thead><tr><th class="n">Row</th><th>Month cell</th><th>Reason</th></tr></thead><tbody id="refT"></tbody></table></div></section>
+<section class="g12 sec"><div class="h"><h2>Self-audit</h2><div class="why">Run every time, before a single number is shown.</div></div>
+<div class="body"><ul id="recon"></ul></div></section>
 </div>
-<footer>The Swipe Fee Auditor &middot; built on "Build It With AI" &middot; one file, no internet, no account. The sample shop (Larkspur Frame &amp; Print) is fictional. It shows where your statement moved away from your quote; only your processor can say why.</footer>
+
+<footer class="wrap"><div class="g12">
+  <div class="c1"><b>The Swipe Fee Auditor</b><br>Episode 31 · one file, no internet, no account.</div>
+  <div class="c2">It shows where your statement moved away from your quote; only your processor can say why. The sample shop (Larkspur Frame &amp; Print) is fictional. Not financial advice. Made on <a href="https://www.youtube.com/@jonathangatz" target="_blank" rel="noopener">Build It With AI</a> · <a href="https://jonathangeorgegatz.github.io/tools/" target="_blank" rel="noopener">all the free tools</a>.</div>
+</div></footer>
+</main>
 <script>// The Swipe Fee Auditor — final engine (Episode 31). All money in integer cents; rates in
 // tenths of a basis point (deci-bps); every division through halfUpDiv so two implementations
 // cannot drift. window.SF.audit(csv, settings) -> report object.
@@ -227,21 +419,48 @@ const bps=d=>(d<0?"−":"+")+Math.floor(Math.abs(d)/10)+"."+(Math.abs(d)%10)+" b
 const rate=(num_c,den_c)=>{if(!den_c)return "—";const cp=window.SF._sHalfUpDiv(num_c*10000,den_c);const a=Math.abs(cp);return (cp<0?"-":"")+Math.floor(a/100)+"."+String(a%100).padStart(2,"0")+"%";};   // rounded once, from cents
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 let LAST=null;
+function say(t){$("msg").textContent=t||"";}
 function settings(){
   return {quotePctCp:Math.round((parseFloat($("s_pct").value)||0)*100),
           perTxnC:Math.round(parseFloat($("s_txn").value)||0),
           driftAlertBps:Math.round(parseFloat($("s_drift").value)||0),
           jumpAlertBps:Math.round(parseFloat($("s_jump").value)||0)};
 }
+function jump(){if(window.innerWidth<900){const t=$("banner").style.display==="block"?$("banner"):$("out");if(t&&t.scrollIntoView)t.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});}}
+function poster(R){
+  const idle=!R||!R.recon.trusted||!R.counts.kept;
+  $("p_rate").classList.toggle("idle",idle);
+  if(idle){
+    $("p_rate").textContent="–.––%";$("p_barsbox").style.display="none";
+    $("p_lab").textContent=R&&!R.recon.trusted?"What you actually paid — withheld: this audit can't be trusted":"What you actually paid — load a statement";
+    $("p_exp").textContent="—";$("p_over").textContent="—";$("p_bars").innerHTML="";$("p_lbls").innerHTML="";return;
+  }
+  $("p_barsbox").style.display="";
+  $("p_rate").textContent=rate(R.totals.fees_c,R.totals.volume_c);
+  $("p_lab").textContent="What you actually paid · "+R.counts.kept+" months · "+money(R.totals.volume_c)+" of card sales";
+  $("p_exp").textContent=rate(R.totals.expected_c,R.totals.volume_c);
+  $("p_over").textContent=money(R.totals.overQuote_c);
+  const vals=R.rows.map(r=>r.drift_dbps);
+  const pos=Math.max(0,...vals), neg=Math.max(0,...vals.map(v=>-v)), span=Math.max(1,pos+neg);
+  const z=neg/span*100;
+  $("p_bars").innerHTML=`<span class="zero" style="bottom:${z}%"></span>`+R.rows.map(r=>{
+    const v=r.drift_dbps, h=Math.abs(v)/span*100, flag=r.tags.includes("DRIFT");
+    const bottom=v>=0?z:z-h;
+    return `<span class="bar ${flag?"flag":""} ${v<0?"neg":""}" title="${esc(r.month)}: ${bps(v)}"><i style="position:absolute;left:0;right:0;bottom:${bottom}%;height:${Math.max(h,0.6)}%"></i></span>`;}).join("");
+  $("p_lbls").innerHTML=R.rows.map(r=>`<span class="${r.tags.includes("DRIFT")?"flag":""}"><b class="fl" style="font-weight:inherit">${esc(r.month.slice(2).replace("-","/"))}</b><b class="sh" style="font-weight:inherit">${esc(r.month.slice(5))}</b></span>`).join("");
+}
 function run(){
+  say("");
   const t=$("csv").value;
-  if(!t.trim()){alert("Paste your statement months (or load the sample shop).");return;}
+  if(!t.trim()){say("Paste your statement months (or load the sample shop).");return;}
   let R;
-  try{R=window.SF.audit(t,settings());}catch(e){alert(e.message);return;}
+  try{R=window.SF.audit(t,settings());}catch(e){say(e.message);return;}
   LAST=R;
   $("out").style.display="block";
   const b=$("banner");
-  if(!R.recon.trusted){b.style.display="block";b.textContent=R.recon.banner;}
+  if(!R.recon.trusted){b.style.display="block";
+    const parts=R.recon.banner.split(" — ");$("bannerh").textContent=parts[0];$("bannerp").textContent=parts.slice(1).join(" — ");
+    b.setAttribute("data-text",R.recon.banner);}
   else b.style.display="none";
   $("tiles").style.display=R.recon.trusted?"":"none";        // untrusted: nothing priced
   $("months").style.display=R.recon.trusted?"":"none";
@@ -260,27 +479,37 @@ function run(){
       (r.tags.includes("NOCOUNT")?'<span class="chip nocount">no txn count</span>':"");
     const d=r.drift_dbps;
     return `<tr><td>${esc(r.month)}${chips}</td><td class="n">${money(r.volume_c)}</td><td class="n">${r.txns===null?"—":r.txns}</td><td class="n">${money(r.fees_c)}</td><td class="n">${rate(r.expected_c,r.volume_c)}</td><td class="n"><b>${rate(r.fees_c,r.volume_c)}</b></td><td class="n ${d>0?"d up":(d<0?"d dn":"")}">${bps(d)}</td><td class="n ${r.drift_c>0?"d up":(r.drift_c<0?"d dn":"")}">${money(r.drift_c)}</td></tr>`;}).join("");
-  $("refT").innerHTML=R.refused.map(r=>`<tr><td class="n">${r.line}</td><td>${esc(r.month)}</td><td>${esc(r.reason)}</td></tr>`).join("")||`<tr><td colspan="3" class="note">Nothing refused.</td></tr>`;
+  $("refT").innerHTML=R.refused.map(r=>`<tr><td class="n">${r.line}</td><td>${esc(r.month)}</td><td class="wrapc">${esc(r.reason)}</td></tr>`).join("")||`<tr><td colspan="3" class="note">Nothing refused.</td></tr>`;
   const rc=R.recon;
   $("recon").innerHTML=
-   `self-audit, run every time\n`+
-   `rows    ${R.counts.rowsIn} in = ${R.counts.kept} kept + ${R.counts.refused} refused  <span class="${rc.rowsTie?"ok":"bad"}">${rc.rowsTie?"ties":"DOES NOT TIE"}</span>\n`+
-   `money   the year's drift summed twice, compared  <span class="${rc.driftTie?"ok":"bad"}">${rc.driftTie?"to the cent":"DOES NOT TIE"}</span>\n`+
-   `split   over-quote minus under-quote equals the net drift  <span class="${rc.splitTie?"ok":"bad"}">${rc.splitTie?"to the cent":"DOES NOT TIE"}</span>\n`+
-   `refused ${(rc.refusedShare_tenths/10).toFixed(1)}% of rows  <span class="${rc.refusedShare_tenths<=300?"ok":"bad"}">${rc.refusedShare_tenths<=300?"within the 30% tolerance":"over 30% — do not trust"}</span>`;
+   `<li class="${rc.rowsTie?"ok":"bad"}"><b>Rows</b><span>${R.counts.rowsIn} in = ${R.counts.kept} kept + ${R.counts.refused} refused</span><em>${rc.rowsTie?"✓ ties":"✗ DOES NOT TIE"}</em></li>`+
+   `<li class="${rc.driftTie?"ok":"bad"}"><b>Money</b><span>the year's drift summed twice, compared</span><em>${rc.driftTie?"✓ to the cent":"✗ DOES NOT TIE"}</em></li>`+
+   `<li class="${rc.splitTie?"ok":"bad"}"><b>Split</b><span>over-quote minus under-quote equals the net drift</span><em>${rc.splitTie?"✓ to the cent":"✗ DOES NOT TIE"}</em></li>`+
+   `<li class="${rc.refusedShare_tenths<=300?"ok":"bad"}"><b>Refused</b><span>${(rc.refusedShare_tenths/10).toFixed(1)}% of rows</span><em>${rc.refusedShare_tenths<=300?"✓ within the 30% tolerance":"✗ over 30% — do not trust"}</em></li>`;
+  poster(R);
   window.__done=true;
 }
-$("sample").addEventListener("click",()=>{$("csv").value=SAMPLE;$("fict").style.display="inline-block";window.__done=false;run();});
-$("go").addEventListener("click",()=>{window.__done=false;run();});
+function loaded(name,text){$("state").textContent="✓ "+name+" · "+Math.max(0,text.trim().split(/\r?\n/).length-1)+" rows";$("drop").classList.add("loaded");}
+function readFile(f){const rd=new FileReader();rd.onload=()=>{$("csv").value=rd.result;loaded(f.name,rd.result);$("fict").style.display="none";window.__done=false;run();jump();};rd.readAsText(f);}
+$("file").addEventListener("change",e=>{const f=e.target.files[0];if(f)readFile(f);});
+["dragenter","dragover"].forEach(ev=>$("drop").addEventListener(ev,e=>{e.preventDefault();$("drop").classList.add("over");}));
+["dragleave","drop"].forEach(ev=>$("drop").addEventListener(ev,e=>{e.preventDefault();$("drop").classList.remove("over");}));
+$("drop").addEventListener("drop",e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)readFile(f);});
+$("sample").addEventListener("click",()=>{$("csv").value=SAMPLE;loaded("larkspur-statements.csv",SAMPLE);$("fict").style.display="inline-block";window.__done=false;run();jump();});
+$("go").addEventListener("click",()=>{window.__done=false;run();jump();});
 for(const id of ["s_pct","s_txn","s_drift","s_jump"]) $(id).addEventListener("change",()=>{if(LAST){window.__done=false;run();}});
 $("dl").addEventListener("click",()=>{
-  if(!LAST){alert("Audit first.");return;}
-  if(!LAST.recon.trusted){alert("This audit is not trustworthy — fix the paste first.");return;}
+  say("");
+  if(!LAST){say("Audit first.");return;}
+  if(!LAST.recon.trusted){say("This audit is not trustworthy — fix the paste first.");return;}
   const rows=[["Month","Card Sales","Transactions","Fees","Quote Predicts","Effective Rate","Drift bps","Drift $","Flags"]].concat(
     LAST.rows.map(r=>[r.month,(r.volume_c/100).toFixed(2),r.txns===null?"":r.txns,(r.fees_c/100).toFixed(2),(r.expected_c/100).toFixed(2),rate(r.fees_c,r.volume_c),(r.drift_dbps/10).toFixed(1),(r.drift_c/100).toFixed(2),r.tags.join("+")]));
   const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n");
   const b=new Blob([csv],{type:"text/csv"});const u=URL.createObjectURL(b);
-  const a=document.createElement("a");a.href=u;a.download="swipe_fee_audit.csv";a.click();URL.revokeObjectURL(u);
+  const a=document.createElement("a");a.href=u;a.download="swipe_fee_audit.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(u);
 });
+$("print").addEventListener("click",()=>window.print());
+$("theme").addEventListener("click",()=>{const d=document.documentElement;
+  d.dataset.theme=(d.dataset.theme==="dark"||(!d.dataset.theme&&matchMedia("(prefers-color-scheme: dark)").matches))?"light":"dark";});
 window.__loaded=true;
 </script></body></html>
